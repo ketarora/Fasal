@@ -14,6 +14,7 @@ type ChatMsg = {
 };
 
 const KEY_STORAGE = "fasal.geminiKey";
+const ENV_KEY = (import.meta.env.VITE_GEMINI_API_KEY ?? "").trim();
 
 export function CopilotDrawer({
   state,
@@ -80,7 +81,7 @@ export function CopilotDrawer({
     setMessages((prev) => [...prev, userMsg]);
     setBusy(true);
 
-    const res = await askCopilot(clean, ctx, geminiKey);
+    const res = await askCopilot(clean, ctx, geminiKey.trim() || ENV_KEY);
     const botMsg: ChatMsg = {
       id: `a-${Date.now()}`,
       role: "assistant",
@@ -163,7 +164,7 @@ export function CopilotDrawer({
           <div>
             <div style={{ fontWeight: 800, fontSize: 13.5, lineHeight: 1.1 }}>FASAL AI Copilot</div>
             <div style={{ fontSize: 10.5, opacity: 0.78 }}>
-              {geminiKey.trim() && navigator.onLine ? "Gemini 2.5 Flash + Verified KB" : "Offline Agronomy RAG"}
+              {(geminiKey.trim() || ENV_KEY) && navigator.onLine ? "Gemini 3.5 Flash Lite + Verified KB" : "Offline Agronomy RAG"}
               {ctx.crop ? ` · ${ctx.crop.name}` : ""}
             </div>
           </div>
@@ -178,14 +179,14 @@ export function CopilotDrawer({
               padding: "0 9px",
               borderRadius: 99,
               border: "1px solid rgba(242,183,41,0.45)",
-              background: geminiKey.trim() ? "rgba(59,224,154,0.18)" : "rgba(255,255,255,0.08)",
+              background: geminiKey.trim() || ENV_KEY ? "rgba(59,224,154,0.18)" : "rgba(255,255,255,0.08)",
               color: "#FAF4E6",
               fontSize: 10.5,
               fontWeight: 700,
               cursor: "pointer",
             }}
           >
-            {geminiKey.trim() ? "Gemini Ready" : "Add Gemini Key"}
+            {geminiKey.trim() || ENV_KEY ? "Gemini Ready" : "Add Gemini Key"}
           </button>
           <button
             type="button"
@@ -213,7 +214,7 @@ export function CopilotDrawer({
             type="password"
             value={geminiKey}
             onChange={(e) => saveKey(e.target.value)}
-            placeholder="Optional Google Gemini API key (stays in browser only)"
+            placeholder={ENV_KEY ? "Environment key active (enter custom key to override)" : "Optional Google Gemini API key (stays in browser only)"}
             style={{
               width: "100%",
               height: 34,
@@ -339,3 +340,4 @@ export function CopilotDrawer({
     </div>
   );
 }
+

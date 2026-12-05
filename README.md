@@ -161,7 +161,7 @@ pie showData
 
 ### E. Hybrid "Ask FASAL" AI Copilot (`src/lib/copilot.ts`, `src/components/CopilotDrawer.tsx`)
 * **Engine 1 — Instant Offline Agronomy RAG:** Answers natural crop, symptom, 15 L tank-mix, bio alternative, and spray-window questions directly from the 32-pathology KB + live plot context with **zero signal** and zero hallucinations.
-* **Engine 2 — Optional Live Google Gemini 2.5 Flash:** Farmers or evaluators can optionally supply a personal Gemini API key (stored locally in the browser only—never committed to GitHub) for conversational Gemini responses grounded in FASAL's verified tank maths.
+* **Engine 2 — Optional Live Google Gemini 3.5 Flash Lite:** Set `VITE_GEMINI_API_KEY` in Render/Netlify environment variables (or paste a personal key in browser `localStorage`) for conversational Gemini responses grounded in FASAL's verified tank maths—never committed to GitHub.
 * **Hands-Free Voice Mic & Audio Readout (`src/lib/voice.ts`):** Supports Web Speech voice input + `en-IN` audio playback, plus dated PHI timelines in [`src/screens/Plan.tsx`](src/screens/Plan.tsx).
 
 ---
@@ -184,7 +184,7 @@ pie showData
 │   ├── data/
 │   │   └── kb.ts             # 32 Bihar crop conditions, symptom weights, label doses & PHI
 │   ├── lib/
-│   │   ├── copilot.ts        # Hybrid offline agronomy RAG + grounded Gemini 2.5 Flash REST
+│   │   ├── copilot.ts        # Hybrid offline agronomy RAG + grounded Gemini 3.5 Flash Lite REST
 │   │   ├── engine.ts         # Bayesian scorer, Bihar area math, 15L tank calculator, planner
 │   │   ├── leafVision.ts     # Client-side HSV leaf pathology analyzer
 │   │   ├── weather.ts        # Open-Meteo client + spray-window grouping across 12 districts

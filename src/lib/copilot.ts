@@ -224,35 +224,46 @@ export async function askCopilot(
   ].join("\n");
 
   try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: `${systemContext}\n\nFarmer question: ${question}` }],
+    const models = ["gemini-3.5-flash-lite", "gemini-flash-latest"];
+    for (const model of models) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: "user",
+                parts: [{ text: `${systemContext}\n\nFarmer question: ${question}` }],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.35,
+              maxOutputTokens: 450,
             },
-          ],
-          generationConfig: {
-            temperature: 0.35,
-            maxOutputTokens: 260,
-          },
-        }),
-      },
-    );
-    if (!res.ok) return offlineBackup;
-    const data = await res.json();
-    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!reply) return offlineBackup;
-    return {
-      text: reply,
-      source: "gemini",
-      matchedTopic: offlineBackup.matchedTopic,
-    };
+          }),
+        },
+      );
+      if (!res.ok) continue;
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts as Array<{ text?: string; thought?: boolean }> | undefined;
+      const reply = parts
+        ?.filter((p) => !p.thought && typeof p.text === "string")
+        .map((p) => p.text)
+        .join("\n")
+        .trim();
+      if (reply) {
+        return {
+          text: reply,
+          source: "gemini",
+          matchedTopic: offlineBackup.matchedTopic,
+        };
+      }
+    }
+    return offlineBackup;
   } catch {
     return offlineBackup;
   }
 }
+
