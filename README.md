@@ -8,17 +8,42 @@
 **Crop-Cycle Focus:** *Stage 02 · Growing → Crop Health Checkups, Pest & Disease Triage, Dosage & Spray Timing*
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-1b6d3f?style=flat-square)](tsconfig.json)
-[![React + Vite](https://img.shields.io/badge/React_18_+_Vite_6-86.2_kB_gzip-f2b729?style=flat-square)](package.json)
+[![React + Vite](https://img.shields.io/badge/React_18_+_Vite_6-86.6_kB_gzip-f2b729?style=flat-square)](package.json)
 [![Offline PWA](https://img.shields.io/badge/PWA-100%25_Offline_Capable-0d2419?style=flat-square)](public/sw.js)
 [![Bihar Districts](https://img.shields.io/badge/Coverage-12_Bihar_Districts-1b6d3f?style=flat-square)](src/lib/weather.ts)
 
 *Built for a ₹6,000 smartphone, bright field sunlight, and zero mobile signal.*
 
+<br />
+
+<img src="public/images/hero-bihar-field.jpg" alt="Bihar paddy and mustard terraces at sunrise" width="100%" />
+
 </div>
 
 ---
 
-## 1. The Ground Reality & Problem Wedge
+## 1. Visual Showcase: Field Reality & On-Device Leaf Triage
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="public/images/crop-paddy-wheat.jpg" alt="Paddy and wheat crops in Bihar" width="100%" />
+      <br />
+      <strong>8 Major Bihar Kharif &amp; Rabi Crops</strong><br />
+      <sub>Paddy, Wheat, Maize, Potato, Tomato, Mustard, Chilli &amp; Brinjal across 32 curated pathologies and Patna <em>bigha</em> / <em>kattha</em> units.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="public/images/leaf-sample-blast.jpg" alt="Rice leaf blast sample scanned by FASAL" width="100%" />
+      <br />
+      <strong>&lt;60 ms Offline HSV Leaf Pathology Scan</strong><br />
+      <sub>Detects chlorophyll, yellow halos, brown margins, and grey blast centers locally on an offscreen canvas—no cloud upload required.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 2. The Ground Reality & Problem Wedge
 
 Every season, a smallholder farmer in Bihar makes dozens of crop-care decisions under incomplete information. The single costliest mistake happens at the moment a crop looks sick:
 
@@ -31,65 +56,120 @@ Most AI agri demos wrap an LLM chatbot around a network connection that **dies i
 
 ---
 
-## 2. How FASAL Works (Architecture)
+## 3. End-to-End Farmer Decision Flowchart
 
 ```mermaid
-flowchart LR
-    A["1. Leaf Photo / 4-Tap Signs"] --> B["On-Device HSV Leaf Vision (<60 ms)"]
-    A --> C["Weighted Bayesian Symptom Matcher"]
-    B -->|Pre-highlights leaf lesions| C
-    C --> D["Curated Bihar Agronomy KB (8 Crops · 32 Pathologies)"]
-    D --> E["Patna Bigha & 15 L Knapsack Dose Engine"]
-    E --> F["Dated Action Plan + PHI Harvest Lock"]
-    G["Open-Meteo Hourly Forecast (Optional Online)"] --> H["Wind-Drift & Rain Spray Window"]
-    F --> I["Hands-Free Web Speech Audio + <200B KVK 2G Text"]
+flowchart TD
+    Start(["Farmer opens FASAL on phone / desktop"]) --> Setup{"Field Configured?"}
+    Setup -- "1-Tap Demo or 30s Setup" --> Field["Pin Crop, Bigha/Kattha & Bihar District"]
+    Field --> Twin["3D Plot Twin + Stage Watch List"]
+
+    Twin --> Entry["Tap 'Scan leaf or check signs'"]
+    Entry --> Choice{"Input Path"}
+
+    Choice -- "Optional Photo / Demo Specimen" --> Vision["3D Laser Sweep + HSV Pixel Triage (<60 ms)"]
+    Vision -->|Pre-highlights matching leaf signs| Signs
+    Choice -- "No Camera / Quick 4-Tap" --> Signs["Pick 2–4 Visible Field Signs"]
+
+    Signs --> Bayes["Weighted Bayesian Scorer (src/lib/engine.ts)"]
+    Bayes --> Guard{"Confidence & Margin Check"}
+    Guard -- "Close call / <50%" --> Warn["Display Uncertainty Warning + Runner-ups"]
+    Guard -- "Clear Match" --> Dose
+
+    Warn --> Dose["Patna Bigha & 15 L Knapsack Dose Engine"]
+    Dose --> BioOrChem["Chemical vs Low-Cost Bio + Waste Saved (₹)"]
+    BioOrChem --> Weather{"Open-Meteo Live Signal?"}
+
+    Weather -- "Online" --> Win["Hourly Wind-Drift & Rain Spray Window"]
+    Weather -- "Offline Fallback" --> Base["Safe Baseline: 6–9 am or after 4 pm"]
+
+    Win --> Output["Save Dated Action Plan + Voice Readout + <200B KVK 2G Text"]
+    Base --> Output
 ```
 
-### Constraint-First Design Choices
-| Challenge Requirement | FASAL Implementation |
-|---|---|
-| **Basic Smartphones** | Total production bundle is **86.17 kB gzipped JS** + **6.30 kB CSS**; custom lightweight 3D projection canvas instead of multi-MB WebGL frameworks. |
-| **Patchy Internet** | Service Worker (`fasal-v4`) precaches the app shell, agronomy KB, and progressive photos. Diagnosis, leaf HSV vision, voice readout, and tank maths run **100% offline**. |
-| **English + Field Clarity** | Clear English UI built for Hack2Skill evaluation, paired with local Bihari/Hindi crop & disease names (`Dhan`, `Jhulsa`, `Kandua`, `Fudka`) and Patna land units (`bigha`, `kattha`, `decimal`). |
+---
+
+## 4. Offline-First Execution Sequence (Online vs Zero Signal)
+
+```mermaid
+sequenceDiagram
+    actor Farmer
+    participant PWA as FASAL App + SW (fasal-v4)
+    participant Vision as Offscreen Canvas HSV
+    participant Engine as Bayesian KB + Math
+    participant Meteo as Open-Meteo API
+
+    Farmer->>PWA: Open app in field (0–1 bar signal)
+    PWA-->>Farmer: Instant load from Cache Storage (86.6 kB JS + images)
+    PWA->>Meteo: Request 48h hourly wind/rain (optional)
+    alt Network available
+        Meteo-->>PWA: Hourly wind & rain window for Bihar district
+    else Offline / timeout
+        PWA-->>Farmer: Degrades gracefully to baseline morning/evening rule
+    end
+    Farmer->>Vision: Snap leaf or run sample specimen
+    Vision-->>Engine: Chlorophyll %, yellow halo %, brown/grey necrosis %
+    Farmer->>Engine: Confirm 2–4 visible symptoms
+    Engine-->>Farmer: Diagnosis, 15 L per-tank dose, ₹ cost, PHI safe harvest date
+```
 
 ---
 
-## 3. Core Innovations & Engineering Highlights
+## 5. On-Device Leaf Scan Telemetry & Data Breakdown
+
+### Empirical HSV Signal on Rice Blast Specimen (`leaf-sample-blast.jpg`)
+
+```mermaid
+pie showData
+    title Central Leaf ROI Pixel Classification (Rice Blast Sample)
+    "Healthy Chlorophyll (85%)" : 85
+    "Chlorosis Halo / Yellow (9%)" : 9
+    "Necrotic Grey Centers (4%)" : 4
+    "Dark Brown Margins (2%)" : 2
+```
+
+*Resulting Leaf Health Score: **67 / 100** → Triggers `necrosis` triage (`brownPct >= 2` and `whitePct >= 2`) and automatically ranks **Spindle-shaped brown spots, grey centre** at the top of Paddy leaf signs.*
+
+### Knowledge Base & Constraint Footprint
+
+| Challenge Requirement | FASAL Engineering Benchmark |
+|---|---|
+| **Basic Smartphones** | **86.57 kB** gzipped JS + **6.35 kB** CSS; lightweight 2D-projected 3D canvas runs smoothly without multi-MB WebGL engines. |
+| **Patchy Internet** | Service Worker (`fasal-v4`) precaches shell, KB, and all 4 compressed photos (`468.6 KB` total images). Zero network needed for diagnosis or dosing. |
+| **English + Field Clarity** | Clean English UI for Hack2Skill evaluation paired with Bihari crop/disease names (`Dhan`, `Jhulsa`, `Kandua`, `Fudka`) and Patna land units (`bigha`, `kattha`, `decimal`). |
+| **2G Escalation** | `<200B` plain-text KVK diagnostic vector copied in 1 tap for SMS/WhatsApp when photos fail to send. |
+
+---
+
+## 6. Core Innovations & Engineering Highlights
 
 ### A. 3D Spatial Field Interface (`src/components/Spatial3D.tsx`)
-* **`FieldTerrain3D`**: Hardware-accelerated 3D perspective topographic canopy and atmospheric wind-drift canvas reacting in real time to Open-Meteo wind speed and spray window status.
-* **`FieldDiorama3D`**: Interactive drag-to-orbit **3D Isometric Plot Twin** showing crop phenology stalks scaled by days-after-sowing alongside live temperature, humidity, and wind telemetry.
-* **`TiltCard3D`**: Smooth spring-damped 3D perspective cards with cursor-reactive specular sheen.
+* **`FieldTerrain3D`**: Real-time 3D perspective topographic canopy and atmospheric wind-drift canvas reacting to Open-Meteo wind speed and spray window status.
+* **`FieldDiorama3D`**: Interactive drag-to-orbit **3D Isometric Plot Twin** showing growth-stage stalks alongside live temperature, humidity, and wind telemetry.
+* **`TiltCard3D`**: GPU-accelerated 3D perspective cards with cursor-reactive specular sheen.
 
 ### B. On-Device 3D Holographic Leaf Vision (`src/lib/leafVision.ts`, `src/screens/Scan.tsx`)
-* Farmers can snap/upload a leaf photo—or test immediately with the built-in rice blast specimen (`leaf-sample-blast.jpg`).
-* Samples the central leaf band on a `120×120` offscreen canvas in HSV color space to quantify:
-  * **Healthy Chlorophyll %**, **Chlorosis (Yellow) %**, **Necrotic Brown/Grey Spots %**, and **Rust %**
-  * Computes a **0–100 Leaf Health Score** in `<60 ms` offline and pre-highlights matching leaf symptoms for confirmation.
+* Snap/upload any leaf photo—or test immediately with the built-in rice blast specimen.
+* Animates a 3D laser wireframe sweep while sampling the central leaf region (`120×120` HSV canvas) in `<60 ms` offline.
 
 ### C. Honest Weighted-Bayesian Diagnosis + Uncertainty Guardrails (`src/lib/engine.ts`, `src/data/kb.ts`)
-* Covers **8 major Bihar Kharif/Rabi crops**: *Paddy, Wheat, Maize, Potato, Tomato, Mustard, Chilli, Brinjal* across **32 pests, fungal/bacterial/viral diseases, and nutrient disorders**.
-* Explicit **confidence %**, **evidence breakdown** (matched vs contradicting vs unseen signs), and **runner-up differentials**.
-* Active **guardrails**: flags close-calls/low-evidence inputs, displays a **"Do Not"** list per condition, and refuses to recommend chemical sprays when viral/bacterial/nutrient care is required.
+* Covers **8 Bihar crops** (*Paddy, Wheat, Maize, Potato, Tomato, Mustard, Chilli, Brinjal*) across **32 pests, fungal/bacterial/viral diseases, and nutrient disorders**.
+* Explicit **confidence %**, **matched vs contradicting signs**, **runner-up differentials**, **"Do Not"** guardrails, and **"No chemical spray helps here"** alerts for viral/bacterial disorders.
 
 ### D. Patna Bigha & 15 L Knapsack Dose Calculator (`src/screens/Result.tsx`)
-* Converts `bigha` (`27,220 sq ft = 0.625 acre`), `kattha`, `acre`, or `decimal` into:
-  * Total water volume (`L`) and **15 L knapsack tank count**
-  * **Exact per-tank dose (`g` or `ml` per 15 L)**—what farmers actually measure at the pump
-  * Pack counts, indicative Patna retail cost (`₹`), **Chemical vs Low-Cost Bio** alternatives, and estimated waste prevented vs blanket spraying.
+* Converts `bigha` (`27,220 sq ft = 0.625 acre`), `kattha`, `acre`, or `decimal` into exact **litres of water**, **15 L knapsack tank count**, **per-tank grams/ml**, pack counts, indicative Patna retail cost (`₹`), **Chemical vs Low-Cost Bio** toggles, and estimated waste prevented vs blanket spraying.
 
-### E. Live Spray-Window Telemetry, Voice Advisory & 2G KVK Escalation
-* **Open-Meteo Hourly Window (`src/lib/weather.ts`)**: Filters daylight hours (`≤ 34°C`, wind `2–14 km/h`, `< 40%` rain chance) across **12 Bihar districts** (*Patna, Nalanda, Gaya, Muzaffarpur, Bhagalpur, Darbhanga, Purnia, Saran, Begusarai, Samastipur, Ara, Saharsa*). Falls back cleanly offline.
-* **Hands-Free Audio Readout (`src/lib/voice.ts`)**: 1-tap Web Speech Synthesis advisory for field use in direct sunlight.
-* **`<200B` KVK 2G Vector**: Copies a compact plain-text diagnostic summary for SMS/WhatsApp escalation when photos cannot upload on 2G.
+### E. Hands-Free Voice Readout & Dated PHI Plan (`src/lib/voice.ts`, `src/screens/Plan.tsx`)
+* **1-tap Audio Readout** via Web Speech Synthesis API (`en-IN`) for bright sunlight field readability.
+* **Dated Checklist & Pre-Harvest Interval Shield**: Converts diagnosis + PHI days into a checkable timeline and highlights the first residue-safe harvest date.
 
 ---
 
-## 4. Project Structure
+## 7. Project Structure
 
 ```text
 ├── public/
-│   ├── images/               # Optimized progressive JPEG logo & Bihar field/leaf assets
+│   ├── images/               # Progressive JPEG logo & Bihar field/leaf assets
 │   ├── icon.svg              # Vector crest icon
 │   ├── manifest.webmanifest  # Installable PWA manifest
 │   └── sw.js                 # Cache-first service worker (fasal-v4)
@@ -117,7 +197,7 @@ flowchart LR
 
 ---
 
-## 5. Run & Deploy
+## 8. Run & Deploy
 
 ### Local Development
 ```bash
@@ -128,13 +208,14 @@ npm run preview  # http://127.0.0.1:4173
 ```
 
 ### Static Deployment (Render / Netlify / Vercel)
+* **Service Type:** Static Site
 * **Build Command:** `npm install && npm run build`
 * **Publish Directory:** `dist`
 * **SPA Rewrite (Render):** `/* → /index.html (Rewrite)`
 
 ---
 
-## 6. Honest Engineering Boundaries
+## 9. Honest Engineering Boundaries
 * **On-device HSV triage is decision support, not a CNN classifier:** It quantifies real chlorosis/necrosis color ratios to guide sign selection and reduce user effort while remaining 100% offline under `90 kB`.
 * **District bigha variation:** Defaults to the Patna standard (`27,220 sq ft`), with `kattha` and `decimal` switches built in for neighboring districts.
 * **Agronomic validation:** Indicative retail prices and label rates should be periodically reviewed with Bihar Agricultural University / KVK officers before large-scale field rollout.
