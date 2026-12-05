@@ -159,9 +159,10 @@ pie showData
 ### D. Patna Bigha & 15 L Knapsack Dose Calculator (`src/screens/Result.tsx`)
 * Converts `bigha` (`27,220 sq ft = 0.625 acre`), `kattha`, `acre`, or `decimal` into exact **litres of water**, **15 L knapsack tank count**, **per-tank grams/ml**, pack counts, indicative Patna retail cost (`₹`), **Chemical vs Low-Cost Bio** toggles, and estimated waste prevented vs blanket spraying.
 
-### E. Hands-Free Voice Readout & Dated PHI Plan (`src/lib/voice.ts`, `src/screens/Plan.tsx`)
-* **1-tap Audio Readout** via Web Speech Synthesis API (`en-IN`) for bright sunlight field readability.
-* **Dated Checklist & Pre-Harvest Interval Shield**: Converts diagnosis + PHI days into a checkable timeline and highlights the first residue-safe harvest date.
+### E. Hybrid "Ask FASAL" AI Copilot (`src/lib/copilot.ts`, `src/components/CopilotDrawer.tsx`)
+* **Engine 1 — Instant Offline Agronomy RAG:** Answers natural crop, symptom, 15 L tank-mix, bio alternative, and spray-window questions directly from the 32-pathology KB + live plot context with **zero signal** and zero hallucinations.
+* **Engine 2 — Optional Live Google Gemini 2.5 Flash:** Farmers or evaluators can optionally supply a personal Gemini API key (stored locally in the browser only—never committed to GitHub) for conversational Gemini responses grounded in FASAL's verified tank maths.
+* **Hands-Free Voice Mic & Audio Readout (`src/lib/voice.ts`):** Supports Web Speech voice input + `en-IN` audio playback, plus dated PHI timelines in [`src/screens/Plan.tsx`](src/screens/Plan.tsx).
 
 ---
 
@@ -175,6 +176,7 @@ pie showData
 │   └── sw.js                 # Cache-first service worker (fasal-v4)
 ├── src/
 │   ├── components/
+│   │   ├── CopilotDrawer.tsx # Floating Ask FASAL AI drawer (chips, mic, optional Gemini key)
 │   │   ├── Spatial3D.tsx     # 3D canopy terrain canvas, 3D plot diorama, 3D tilt cards
 │   │   ├── SprayCard.tsx     # Hourly rain/wind spray window strip & drift risk
 │   │   ├── CropArt.tsx       # Hand-drawn seed-packet SVG crop marks & Madhubani rosette
@@ -182,6 +184,7 @@ pie showData
 │   ├── data/
 │   │   └── kb.ts             # 32 Bihar crop conditions, symptom weights, label doses & PHI
 │   ├── lib/
+│   │   ├── copilot.ts        # Hybrid offline agronomy RAG + grounded Gemini 2.5 Flash REST
 │   │   ├── engine.ts         # Bayesian scorer, Bihar area math, 15L tank calculator, planner
 │   │   ├── leafVision.ts     # Client-side HSV leaf pathology analyzer
 │   │   ├── weather.ts        # Open-Meteo client + spray-window grouping across 12 districts

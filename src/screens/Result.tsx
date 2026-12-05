@@ -128,7 +128,7 @@ export function Result({
   };
 
   return (
-    <div className="screen" style={{ paddingBottom: 24 }}>
+    <div className="screen" style={{ paddingBottom: 82 }}>
       <div className="between" style={{ gap: 10, paddingTop: 4 }}>
         <div className="row" style={{ gap: 10 }}>
           <button

@@ -10,6 +10,7 @@ import { Plan } from "./screens/Plan";
 import { Setup } from "./screens/Setup";
 import { Icon } from "./components/UI";
 import { FieldDiorama3D, FieldTerrain3D, TiltCard3D } from "./components/Spatial3D";
+import { CopilotDrawer } from "./components/CopilotDrawer";
 
 type View =
   | { k: "home" }
@@ -43,6 +44,7 @@ export function App() {
   const [view, setView] = useState<View>({ k: "home" });
   const [weather, setWeather] = useState<Weather | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
+  const [copilotOpen, setCopilotOpen] = useState(false);
   const districtName = state.field?.district ?? state.district;
 
   useEffect(() => {
@@ -296,6 +298,16 @@ export function App() {
               update({ field, name, district: field.district });
               setView({ k: "home" });
             }}
+          />
+        )}
+
+        {(isTab || view.k === "result") && (
+          <CopilotDrawer
+            state={state}
+            weather={weather}
+            window={win}
+            open={copilotOpen}
+            onToggle={setCopilotOpen}
           />
         )}
 
