@@ -1,12 +1,9 @@
-node_modules/
-dist/
 dist-ssr/
 *.local
 .env
 .env.*
 !.env.example
 .freebuff/
-.cloud-attachments/
 
 .DS_Store
 Thumbs.db

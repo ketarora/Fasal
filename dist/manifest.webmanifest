@@ -1,0 +1,21 @@
+{
+  "name": "FASAL — Crop doctor for Bihar",
+  "short_name": "FASAL",
+  "description": "Four taps to a named crop disease, a dose measured in bigha and knapsack tanks, and today's safest spray hour. Works offline.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF4E6",
+  "theme_color": "#FAF4E6",
+  "lang": "en-IN",
+  "categories": ["agriculture", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
