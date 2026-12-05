@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { useStore } from "./lib/store";
+import { cropById, stageFor } from "./data/kb";
 import { fetchWeather, sprayWindow, BIHAR_DISTRICTS, type Weather } from "./lib/weather";
-import { uid, type AreaUnit } from "./lib/engine";
+import { daysSince, uid, type AreaUnit } from "./lib/engine";
 import { Home } from "./screens/Home";
 import { Scan } from "./screens/Scan";
 import { Result } from "./screens/Result";
 import { Plan } from "./screens/Plan";
 import { Setup } from "./screens/Setup";
 import { Icon } from "./components/UI";
+import { FieldDiorama3D, FieldTerrain3D, TiltCard3D } from "./components/Spatial3D";
 
 type View =
   | { k: "home" }
@@ -16,16 +18,23 @@ type View =
   | { k: "scan"; cropId?: string }
   | { k: "result"; cropId: string; symptoms: string[]; area: number; unit: AreaUnit; savedId?: string };
 
-function Mark({ size = 26 }: { size?: number }) {
+function BrandLogo({ size = 30 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="1" y="1" width="22" height="22" rx="7" fill="var(--ink)" />
-      <path d="M12 19V9" stroke="#F2A71B" strokeWidth="1.7" strokeLinecap="round" />
-      <path d="M12 12.4c-2.7 0-4.2-1.7-4.2-3.8 2.7 0 4.2 1.7 4.2 3.8Z" fill="#8FBF6A" />
-      <path d="M12 12.4c2.7 0 4.2-1.7 4.2-3.8-2.7 0-4.2 1.7-4.2 3.8Z" fill="#E9C46A" />
-      <path d="M12 16.2c-2.7 0-4.2-1.7-4.2-3.8 2.7 0 4.2 1.7 4.2 3.8Z" fill="#E9C46A" />
-      <path d="M12 16.2c2.7 0 4.2-1.7 4.2-3.8-2.7 0-4.2 1.7-4.2 3.8Z" fill="#8FBF6A" />
-    </svg>
+    <img
+      src="/images/fasal-logo.jpg"
+      alt="FASAL emblem"
+      width={size}
+      height={size}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.round(size * 0.28),
+        objectFit: "cover",
+        border: "1.5px solid rgba(242, 183, 41, 0.72)",
+        boxShadow: "0 4px 12px rgba(13, 36, 25, 0.3)",
+        flex: "none",
+      }}
+    />
   );
 }
 
@@ -50,62 +59,112 @@ export function App() {
   useEffect(() => {
     const d = BIHAR_DISTRICTS.find((x) => x.name === districtName) ?? BIHAR_DISTRICTS[0];
     let alive = true;
-    const ctrl = new AbortController();
     fetchWeather(d.lat, d.lon, d.name)
       .then((w) => alive && setWeather(w))
       .catch(() => {
-        /* offline: the app keeps working, the spray card degrades to standard advice */
+        /* offline: the app keeps working; spray card uses safe baseline guidance */
       });
     return () => {
       alive = false;
-      ctrl.abort();
     };
   }, [districtName]);
 
   const win = weather ? sprayWindow(weather) : null;
   const isTab = view.k === "home" || view.k === "plan";
-
   const startCheck = () => setView({ k: "scan", cropId: state.field?.cropId });
+
+  const activeCrop = state.field ? cropById(state.field.cropId) : cropById("paddy");
+  const activeDas = state.field ? daysSince(state.field.sowing) : 42;
+  const activeStage = activeCrop ? stageFor(activeCrop, activeDas) : "Tillering";
+  const activePct = activeCrop ? Math.min(100, Math.round((activeDas / activeCrop.daysToHarvest) * 100)) : 35;
 
   return (
     <div className="stage">
+      {/* Live 3D WebGL-style topographic crop canopy & wind-drift atmosphere */}
+      <FieldTerrain3D windKmh={weather?.now.wind ?? 7} tone={win?.tone ?? "good"} />
+
       <aside className="story">
-        <div className="row" style={{ gap: 10 }}>
-          <Mark size={34} />
+        <div className="row" style={{ gap: 12 }}>
+          <BrandLogo size={46} />
           <div>
-            <div style={{ fontFamily: "var(--display)", fontWeight: 900, fontSize: 26, letterSpacing: "-.03em", lineHeight: 1 }}>FASAL</div>
-            <div className="label" style={{ marginTop: 3 }}>Crop doctor · Bihar</div>
+            <div className="row" style={{ gap: 8 }}>
+              <span style={{ fontFamily: "var(--display)", fontWeight: 900, fontSize: 28, letterSpacing: "-0.03em", lineHeight: 1 }}>
+                FASAL
+              </span>
+              <span className="eyebrow-dark">AgriTech Bihar · Patna</span>
+            </div>
+            <div style={{ fontSize: 12.5, color: "rgba(246, 240, 223, 0.68)", fontWeight: 600, marginTop: 4 }}>
+              Offline-first crop pathology &amp; precision knapsack calculator
+            </div>
           </div>
         </div>
 
-        <h2 className="display" style={{ fontSize: 52, lineHeight: 0.94, maxWidth: "11ch" }}>
-          A crop doctor that works where the <em>signal</em> dies.
+        <h2 className="display" style={{ fontSize: 48, lineHeight: 0.96, maxWidth: "13ch", color: "#FAF4E6" }}>
+          Field intelligence built for <em>zero signal</em>.
         </h2>
 
-        <p style={{ fontSize: 16, color: "var(--ink-2)", lineHeight: 1.55, maxWidth: "42ch", margin: 0 }}>
-          Four taps. A named disease, a dose measured in <b>bigha</b> and knapsack tanks, the money it costs, and the one
-          hour today it is safe to spray. No internet needed once the page has loaded once.
+        <p style={{ fontSize: 15.5, color: "rgba(246, 240, 223, 0.8)", lineHeight: 1.55, maxWidth: "46ch", margin: 0 }}>
+          Snap a leaf or tap four field signs. Get a weighted diagnosis, exact chemical or bio doses scaled to{" "}
+          <strong style={{ color: "var(--marigold)" }}>bigha</strong> and 15 L knapsack tanks, and today&rsquo;s safest
+          wind-free spray window.
         </p>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14, marginTop: 6, maxWidth: 460 }}>
-          {[
-            ["8", "crops covered"],
-            ["32", "pests & diseases"],
-            ["0", "rupees of data"],
-          ].map(([n, l]) => (
-            <div key={l}>
-              <div className="num" style={{ fontFamily: "var(--display)", fontWeight: 900, fontSize: 30, lineHeight: 1 }}>{n}</div>
-              <div className="label" style={{ marginTop: 4, letterSpacing: ".1em" }}>{l}</div>
+        {/* 3D Interactive Photo Showcase + Live 3D Plot Twin */}
+        <div style={{ display: "grid", gridTemplateColumns: "1.1fr 1fr", gap: 14, alignItems: "stretch" }}>
+          <TiltCard3D className="glass-dark" style={{ overflow: "hidden", padding: 0, minHeight: 204 }}>
+            <img
+              src="/images/hero-bihar-field.jpg"
+              alt="Golden hour paddy and mustard terraces in Bihar"
+              style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: 0.9 }}
+            />
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                background: "linear-gradient(180deg, rgba(8,24,17,0.12) 0%, rgba(8,24,17,0.88) 100%)",
+                padding: 14,
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "flex-end",
+              }}
+            >
+              <div style={{ transform: "translateZ(20px)" }}>
+                <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.12em", color: "var(--marigold)", textTransform: "uppercase" }}>
+                  Built for real fields
+                </div>
+                <div style={{ fontFamily: "var(--display)", fontWeight: 800, fontSize: 17, lineHeight: 1.15, marginTop: 3 }}>
+                  12 Bihar districts · Patna bigha standard
+                </div>
+              </div>
             </div>
-          ))}
+          </TiltCard3D>
+
+          <FieldDiorama3D
+            cropName={activeCrop?.name ?? "Paddy"}
+            stage={activeStage}
+            progressPct={activePct}
+            windKmh={weather?.now.wind ?? 7}
+            humidity={weather?.now.humidity ?? 64}
+            temp={weather?.now.temp ?? 26}
+          />
         </div>
 
-        <div style={{ borderTop: "1.5px solid var(--hair)", paddingTop: 14, maxWidth: 460 }}>
-          <div className="label">Built for</div>
-          <p style={{ fontSize: 13.5, color: "var(--ink-2)", margin: "6px 0 0", lineHeight: 1.55 }}>
-            A 4-inch screen, one thumb, a ₹6,000 phone, and a field with one bar of signal. Everything is sized for a
-            glove, not a cursor.
-          </p>
+        <div className="glass-dark" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, padding: "14px 16px" }}>
+          {[
+            ["8", "Bihar crops"],
+            ["32", "Pathologies"],
+            ["15 L", "Tank maths"],
+            ["0 KB", "Per-scan data"],
+          ].map(([n, l]) => (
+            <div key={l}>
+              <div className="num" style={{ fontFamily: "var(--display)", fontWeight: 900, fontSize: 24, lineHeight: 1, color: "var(--marigold)" }}>
+                {n}
+              </div>
+              <div style={{ marginTop: 4, fontSize: 10.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "rgba(246,240,223,0.72)" }}>
+                {l}
+              </div>
+            </div>
+          ))}
         </div>
       </aside>
 
@@ -113,25 +172,31 @@ export function App() {
         {isTab && (
           <div className="topbar">
             <div className="brand">
-              <Mark />
-              FASAL
+              <BrandLogo size={30} />
+              <span>FASAL</span>
             </div>
             <div className="row" style={{ gap: 6 }}>
               <button
                 onClick={() => setView({ k: "setup" })}
                 className="chip soft tap"
-                style={{ height: 32, fontSize: 12 }}
+                style={{ height: 32, fontSize: 12, background: "rgba(255,253,247,0.7)" }}
               >
                 <Icon name="sun" size={13} />
-                {districtName}
+                {districtName.split(" ")[0]}
               </button>
               <span
                 className="chip soft"
-                style={{ height: 32, fontSize: 11.5, color: online ? "var(--green)" : "var(--chilli)", borderColor: online ? "var(--hair)" : "var(--chilli)" }}
-                title={online ? "Connected" : "Offline — everything still works"}
+                style={{
+                  height: 32,
+                  fontSize: 11.5,
+                  background: "rgba(255,253,247,0.7)",
+                  color: online ? "var(--green)" : "var(--chilli)",
+                  borderColor: online ? "var(--hair)" : "var(--chilli)",
+                }}
+                title={online ? "Offline cache active" : "Offline — everything still works"}
               >
                 <Icon name={online ? "check" : "offline"} size={12} />
-                {online ? "Saved" : "Offline"}
+                {online ? "Ready" : "Offline"}
               </span>
             </div>
           </div>
@@ -226,10 +291,19 @@ export function App() {
               Field
             </button>
             <button className="tab" data-on={false} onClick={startCheck} aria-label="Check crop">
-              <span className="tabicon" style={{ background: "var(--marigold)", color: "var(--ink)", border: "1.5px solid var(--ink)", width: 46 }}>
+              <span
+                className="tabicon"
+                style={{
+                  background: "var(--marigold)",
+                  color: "var(--ink)",
+                  border: "1.5px solid var(--ink)",
+                  width: 50,
+                  boxShadow: "0 3px 0 0 var(--ink)",
+                }}
+              >
                 <Icon name="camera" size={19} />
               </span>
-              Check
+              Scan
             </button>
             <button className="tab" data-on={view.k === "plan"} onClick={() => setView({ k: "plan" })}>
               <span className="tabicon"><Icon name="clock" size={19} /></span>

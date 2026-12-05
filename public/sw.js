@@ -1,6 +1,15 @@
-/* FASAL service worker — the whole product runs from this cache once loaded. */
-const VERSION = "fasal-v3";
-const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg"];
+/* FASAL service worker — full app shell + photography runs offline once loaded. */
+const VERSION = "fasal-v4";
+const SHELL = [
+  "/",
+  "/index.html",
+  "/manifest.webmanifest",
+  "/icon.svg",
+  "/images/fasal-logo.jpg",
+  "/images/hero-bihar-field.jpg",
+  "/images/crop-paddy-wheat.jpg",
+  "/images/leaf-sample-blast.jpg",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -27,7 +36,7 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
 
-  // Never cache the forecast — a stale spray window is worse than none.
+  // Never cache the live forecast — a stale spray window is worse than none.
   if (url.hostname.includes("open-meteo.com")) return;
 
   // Navigations: serve the shell instantly, refresh in the background.

@@ -26,7 +26,7 @@ export function Setup({
 
   return (
     <div className="screen" style={{ paddingBottom: 24 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, paddingTop: 2 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, paddingTop: 4 }}>
         <button
           onClick={onBack}
           aria-label="Back"
@@ -37,19 +37,25 @@ export function Setup({
           </svg>
         </button>
         <div>
-          <div className="label">Your field</div>
-          <div style={{ fontWeight: 800, fontSize: 15 }}>Three answers, once</div>
+          <div className="label">Field setup</div>
+          <div style={{ fontWeight: 800, fontSize: 15 }}>Saved locally on this phone</div>
         </div>
       </div>
 
-      <h1 className="display" style={{ marginTop: 16, fontSize: 32 }}>
-        Tell us what you <em>grow</em>.
-      </h1>
-      <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>
-        Every dose after this is calculated for exactly this much land — no mental maths in the field.
-      </p>
+      <div className="photo-hero" style={{ marginTop: 14, height: 112 }}>
+        <img src="/images/hero-bihar-field.jpg" alt="Bihar farmland" className="hero-bg" />
+        <div className="photo-scrim" />
+        <div style={{ position: "relative", zIndex: 2, padding: 14, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
+          <h1 className="display" style={{ fontSize: 27, color: "#FAF4E6" }}>
+            Configure your <em style={{ color: "var(--marigold)" }}>plot</em>.
+          </h1>
+          <div style={{ fontSize: 12, opacity: 0.85, marginTop: 3 }}>
+            Calibrates your 3D twin, spray wind forecast, and tank maths.
+          </div>
+        </div>
+      </div>
 
-      <div style={{ marginTop: 20 }}>
+      <div style={{ marginTop: 18 }}>
         <div className="label" style={{ marginBottom: 9 }}>Crop</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
           {CROPS.map((c) => {
@@ -81,7 +87,7 @@ export function Setup({
       </div>
 
       <div style={{ marginTop: 18 }}>
-        <div className="label" style={{ marginBottom: 9 }}>Area</div>
+        <div className="label" style={{ marginBottom: 9 }}>Plot size</div>
         <div className="row" style={{ gap: 8 }}>
           <div className="stepper" style={{ flex: 1 }}>
             <button onClick={() => setArea((a) => String(Math.max(0.25, Math.round((Number(a) - 0.25) * 4) / 4)))}>−</button>
@@ -100,8 +106,7 @@ export function Setup({
           </select>
         </div>
         <p style={{ fontSize: 11.5, color: "var(--muted)", margin: "7px 0 0", lineHeight: 1.45 }}>
-          1 bigha (Patna) = 27,220 sq ft = 0.625 acre. 1 bigha = 20 kattha. If you farm in a different district, choose
-          kattha or decimal to be exact.
+          Patna standard: 1 bigha = 27,220 sq ft = 0.625 acre (20 kattha). Choose kattha or decimal for other districts.
         </p>
       </div>
 
@@ -111,13 +116,13 @@ export function Setup({
           <input type="date" value={sowing} max={today()} onChange={(e) => setSowing(e.target.value)} className="field" />
         </div>
         <div>
-          <div className="label" style={{ marginBottom: 9 }}>Your name</div>
+          <div className="label" style={{ marginBottom: 9 }}>Farmer name</div>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Optional" className="field" />
         </div>
       </div>
 
       <div style={{ marginTop: 18 }}>
-        <div className="label" style={{ marginBottom: 9 }}>District</div>
+        <div className="label" style={{ marginBottom: 9 }}>Bihar district</div>
         <div className="scroll-x" style={{ paddingBottom: 6 }}>
           {BIHAR_DISTRICTS.map((d) => (
             <button
@@ -135,7 +140,7 @@ export function Setup({
           ))}
         </div>
         <p style={{ fontSize: 11.5, color: "var(--muted)", margin: "6px 0 0" }}>
-          Used only for the local forecast that picks your spray hour.
+          Selects local Open-Meteo wind &amp; rain forecast for your spray hour.
         </p>
       </div>
 
@@ -144,12 +149,12 @@ export function Setup({
         style={{ marginTop: 22, minHeight: 58 }}
         onClick={() => onSave({ cropId, area: Number(area) || 1, unit, sowing, district }, name.trim())}
       >
-        Save my field
+        Save field profile
         <Icon name="check" size={19} />
       </button>
 
       <p style={{ textAlign: "center", fontSize: 11.5, color: "var(--muted)", marginTop: 12 }}>
-        Stored on this phone only. No account, no login, no data spent.
+        Stored locally in your browser. Zero accounts, zero tracking.
       </p>
     </div>
   );

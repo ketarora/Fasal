@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { cropById } from "../data/kb";
 import { AREA_UNITS, diagnose, money, qty, sprayMath, type AreaUnit, type DiagnosisResult } from "../lib/engine";
+import { canSpeak, speakAdvisory, stopSpeaking } from "../lib/voice";
 import type { Product } from "../data/kb";
 import type { SprayWindow, Weather } from "../lib/weather";
 import { CropArt } from "../components/CropArt";
 import { SprayCard } from "../components/SprayCard";
+import { TiltCard3D } from "../components/Spatial3D";
 import { Icon, Ring } from "../components/UI";
 
 const URGENCY: Record<string, { tone: "chilli" | "marigold" | "green"; text: string }> = {
@@ -72,6 +74,10 @@ export function Result({
   const [localArea, setLocalArea] = useState(String(area));
   const [localUnit, setLocalUnit] = useState<AreaUnit>(unit);
   const [showDiff, setShowDiff] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => () => stopSpeaking(), []);
 
   const best = result.best;
   if (!best) {
@@ -79,7 +85,9 @@ export function Result({
       <div className="screen">
         <button onClick={onBack} className="btn ghost sm" style={{ marginTop: 8 }}>← Back</button>
         <h1 className="display" style={{ marginTop: 20 }}>No clear match.</h1>
-        <p className="muted">Those signs do not line up with anything in our books for {crop.name.toLowerCase()}. Try adding one more sign, or send a photo to your KVK.</p>
+        <p className="muted">
+          Those signs do not align clearly with {crop.name.toLowerCase()} disorders in the KB. Add one more visible sign or contact your district KVK.
+        </p>
       </div>
     );
   }
@@ -91,81 +99,129 @@ export function Result({
   const urgency = URGENCY[condition.urgency];
   const maxScore = Math.max(...result.differentials.map((d) => d.score), best.score, 1);
 
+  const toggleVoice = () => {
+    if (speaking) {
+      stopSpeaking();
+      setSpeaking(false);
+      return;
+    }
+    const tankLine = product && math
+      ? `Use ${product.name}, ${Math.round(math.perTank * 10) / 10} ${product.unit} per 15 litre tank across ${math.tanks} tanks for ${localArea} ${localUnit}. Approximate cost ${Math.round(math.cost)} rupees.`
+      : "No chemical spray is recommended. Follow field hygiene steps.";
+    const winLine = window ? `Spray window: ${window.label}.` : "Spray early morning or after 4 pm.";
+    const ok = speakAdvisory(
+      `FASAL diagnosis for ${crop.name}: ${condition.name}, ${Math.round(best.confidence * 100)} percent match. ${condition.actions[0] ?? ""} ${tankLine} ${winLine}`,
+      () => setSpeaking(false),
+    );
+    if (ok) setSpeaking(true);
+  };
+
+  const copy2GSummary = async () => {
+    const summary = `FASAL KVK 2G | ${crop.name} (${localArea} ${localUnit}) | ${condition.name} ${Math.round(best.confidence * 100)}% | Signs: ${best.matched.map((m) => m.symptom.label.split(",")[0]).join("; ")} | ${product && math ? `${product.name} ${Math.round(math.perTank * 10) / 10}${product.unit}/15L (${math.tanks} tanks)` : "No spray"}`;
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch {
+      /* clipboard blocked */
+    }
+  };
+
   return (
-    <div className="screen" style={{ paddingBottom: 22 }}>
-      <div className="row" style={{ gap: 10, paddingTop: 2 }}>
-        <button
-          onClick={onBack}
-          aria-label="Back"
-          style={{ width: 44, height: 44, borderRadius: 13, border: "1.5px solid var(--hair)", background: "var(--card)", display: "grid", placeItems: "center", cursor: "pointer" }}
-        >
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 5 8 12l7 7" />
-          </svg>
-        </button>
-        <div style={{ flex: 1 }}>
-          <div className="label">Diagnosis</div>
-          <div style={{ fontWeight: 800, fontSize: 14.5 }}>{crop.name} · {symptoms.length} signs</div>
+    <div className="screen" style={{ paddingBottom: 24 }}>
+      <div className="between" style={{ gap: 10, paddingTop: 4 }}>
+        <div className="row" style={{ gap: 10 }}>
+          <button
+            onClick={onBack}
+            aria-label="Back"
+            style={{ width: 44, height: 44, borderRadius: 13, border: "1.5px solid var(--hair)", background: "var(--card)", display: "grid", placeItems: "center", cursor: "pointer" }}
+          >
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M15 5 8 12l7 7" />
+            </svg>
+          </button>
+          <div>
+            <div className="label">Diagnosis</div>
+            <div style={{ fontWeight: 800, fontSize: 14.5 }}>{crop.name} · {symptoms.length} signs</div>
+          </div>
         </div>
+
+        {canSpeak() && (
+          <button
+            type="button"
+            onClick={toggleVoice}
+            className="chip tap"
+            style={{
+              height: 36,
+              fontSize: 12,
+              background: speaking ? "var(--marigold)" : "var(--card)",
+              borderColor: "var(--ink)",
+            }}
+          >
+            <Icon name={speaking ? "alert" : "sparkle"} size={13} />
+            {speaking ? "Stop audio" : "Listen"}
+          </button>
+        )}
       </div>
 
-      {/* verdict */}
-      <div className="card wash rise" style={{ marginTop: 14, padding: 18, overflow: "hidden", border: "2px solid var(--ink)" }}>
-        <div style={{ position: "absolute", right: -30, bottom: -34, opacity: 0.16 }}>
+      {/* 3D Tilt Photographic Verdict Hero */}
+      <TiltCard3D className="photo-hero wash rise" maxTilt={4} style={{ marginTop: 14, padding: 18 }}>
+        <img src="/images/hero-bihar-field.jpg" alt="" className="hero-bg" style={{ opacity: 0.28 }} />
+        <div style={{ position: "absolute", right: -30, bottom: -34, opacity: 0.16, pointerEvents: "none" }}>
           <CropArt art={crop.art} size={150} />
         </div>
-        <div className="between" style={{ position: "relative", alignItems: "flex-start", gap: 12 }}>
+        <div className="between" style={{ position: "relative", zIndex: 2, alignItems: "flex-start", gap: 12 }}>
           <div style={{ minWidth: 0 }}>
-            <div className="label" style={{ color: "rgba(253,247,231,.6)" }}>Most likely</div>
-            <h1 className="display" style={{ fontSize: 30, marginTop: 4 }}>{condition.name}</h1>
+            <div className="label" style={{ color: "rgba(253,247,231,.7)" }}>Most likely match</div>
+            <h1 className="display" style={{ fontSize: 29, marginTop: 4 }}>{condition.name}</h1>
             <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 12.5, opacity: 0.82, fontWeight: 700 }}>{condition.local}</span>
-              <span style={{ opacity: 0.4 }}>·</span>
-              <span style={{ fontSize: 12.5, opacity: 0.82, fontWeight: 700 }}>{condition.cause}</span>
+              <span style={{ fontSize: 12.5, opacity: 0.9, fontWeight: 700, color: "var(--marigold)" }}>{condition.local}</span>
+              <span style={{ opacity: 0.45 }}>·</span>
+              <span style={{ fontSize: 12.5, opacity: 0.85, fontWeight: 700 }}>{condition.cause}</span>
             </div>
           </div>
-          <div style={{ background: "rgba(253,247,231,.1)", borderRadius: 16, padding: 6, border: "1.5px solid rgba(253,247,231,.22)" }}>
+          <div style={{ background: "rgba(11, 29, 20, 0.55)", borderRadius: 16, padding: 6, border: "1.5px solid rgba(242, 183, 41, 0.38)", backdropFilter: "blur(8px)" }}>
             <div style={{ color: "#FDF7E7" }}>
-              <Ring value={best.confidence} size={82} label="match" />
+              <Ring value={best.confidence} size={80} label="match" />
             </div>
           </div>
         </div>
 
-        <div className="row" style={{ gap: 6, marginTop: 14, position: "relative", flexWrap: "wrap" }}>
+        <div className="row" style={{ gap: 6, marginTop: 14, position: "relative", zIndex: 2, flexWrap: "wrap" }}>
           <span
             className="pill"
             style={{
               color: "#FDF7E7",
               borderColor: "rgba(253,247,231,.42)",
-              background: condition.urgency === "today" ? "rgba(198,64,44,.55)" : "rgba(253,247,231,.14)",
+              background: condition.urgency === "today" ? "rgba(198,64,44,.75)" : "rgba(253,247,231,.16)",
             }}
           >
             <Icon name="alert" size={11} stroke={2.2} /> {urgency.text}
           </span>
           <span className="pill" style={{ color: "#FDF7E7", borderColor: "rgba(253,247,231,.42)" }}>
-            {best.matched.length} of {best.totalSigns} signs match
+            {best.matched.length} of {best.totalSigns} weighted signs
           </span>
         </div>
-      </div>
+      </TiltCard3D>
 
       {result.uncertain && (
         <div className="note warn" style={{ marginTop: 12 }}>
-          <b>The picture is not complete.</b>{" "}
+          <b>Low evidence margin.</b>{" "}
           {result.reason === "close-call"
-            ? "Two problems fit almost equally. Add one more sign, or check the underside of a leaf before you spend money."
-            : "We have too few signs to be confident. Add another sign — or send a photo to your KVK before spraying."}
+            ? "Two disorders scored closely. Inspect the leaf underside or add one more sign before mixing a tank."
+            : "Only a few signs match. Confirm with one more field sign or share the 2G summary with your KVK before spraying."}
         </div>
       )}
 
-      {/* what we saw */}
-      <div style={{ marginTop: 18 }}>
+      {/* Evidence Breakdown */}
+      <div style={{ marginTop: 16 }}>
         <div className="between" style={{ marginBottom: 8 }}>
-          <div className="label">What you told us</div>
-          <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--muted)" }}>solid = fits this</span>
+          <div className="label">Observed evidence</div>
+          <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--muted)" }}>solid = supports match</span>
         </div>
         <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
           {best.matched.map((m) => (
-            <span key={m.symptom.id} className="chip" style={{ height: 32, fontSize: 12.5, background: "var(--card)" }}>
+            <span key={m.symptom.id} className="chip" style={{ height: 32, fontSize: 12, background: "var(--card)" }}>
               <Icon name={m.symptom.icon} size={13} /> {m.symptom.label.split(",")[0]}
             </span>
           ))}
@@ -175,40 +231,35 @@ export function Result({
               <span
                 key={s.id}
                 className="chip"
-                title="This sign points at a different problem"
-                style={{ height: 32, fontSize: 12.5, background: "transparent", borderStyle: "dashed", color: "var(--muted)" }}
+                title="Points to another differential"
+                style={{ height: 32, fontSize: 12, background: "transparent", borderStyle: "dashed", color: "var(--muted)" }}
               >
                 {s.label.split(",")[0]}
               </span>
             ))}
         </div>
-        {best.matched.length < symptoms.length && (
-          <p className="muted" style={{ fontSize: 12, margin: "8px 0 0", lineHeight: 1.4 }}>
-            The dashed sign points at a different problem — that is why the match is not higher.
-          </p>
-        )}
         {best.missing.length > 0 && (
-          <p className="muted" style={{ fontSize: 12.5, margin: "10px 0 0", lineHeight: 1.45 }}>
-            <b style={{ color: "var(--ink-2)" }}>Not seen:</b>{" "}
-            {best.missing.slice(0, 3).map((m) => m.label.split(",")[0].toLowerCase()).join(" · ")} — if any of these appear, add them to the check.
+          <p className="muted" style={{ fontSize: 12.5, margin: "9px 0 0", lineHeight: 1.45 }}>
+            <b style={{ color: "var(--ink-2)" }}>Also check for:</b>{" "}
+            {best.missing.slice(0, 3).map((m) => m.label.split(",")[0].toLowerCase()).join(" · ")}
           </p>
         )}
       </div>
 
-      {/* loss */}
-      <div className="card rise" style={{ marginTop: 16, padding: 14, boxShadow: "none", background: "var(--chilli-soft)", borderColor: "var(--chilli)" }}>
+      {/* Cost of waiting */}
+      <div className="card rise" style={{ marginTop: 14, padding: 14, boxShadow: "none", background: "var(--chilli-soft)", borderColor: "var(--chilli)" }}>
         <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>
           <span style={{ color: "var(--chilli)", marginTop: 1 }}><Icon name="alert" size={19} /></span>
           <div>
-            <div style={{ fontWeight: 800, color: "var(--chilli)", letterSpacing: ".08em", textTransform: "uppercase", fontSize: 11 }}>Cost of waiting</div>
-            <div style={{ fontWeight: 700, fontSize: 14.5, marginTop: 3, lineHeight: 1.4 }}>{condition.loss}</div>
+            <div style={{ fontWeight: 800, color: "var(--chilli)", letterSpacing: ".08em", textTransform: "uppercase", fontSize: 11 }}>Cost of delay</div>
+            <div style={{ fontWeight: 700, fontSize: 14, marginTop: 3, lineHeight: 1.4 }}>{condition.loss}</div>
             <div className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>{condition.spread}</div>
           </div>
         </div>
       </div>
 
-      {/* actions */}
-      <div style={{ marginTop: 20 }}>
+      {/* Actions */}
+      <div style={{ marginTop: 18 }}>
         <h2 className="display" style={{ fontSize: 22, marginBottom: 10 }}>Do this today</h2>
         <div className="stack" style={{ gap: 0 }}>
           {condition.actions.map((a, i) => (
@@ -216,7 +267,18 @@ export function Result({
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flex: "none" }}>
                 <span
                   className="num"
-                  style={{ width: 26, height: 26, borderRadius: 9, background: i === 0 ? "var(--ink)" : "var(--paper-2)", color: i === 0 ? "var(--paper)" : "var(--ink)", display: "grid", placeItems: "center", fontSize: 12.5, fontWeight: 800, border: i === 0 ? "0" : "1.5px solid var(--hair)" }}
+                  style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: 9,
+                    background: i === 0 ? "var(--ink)" : "var(--paper-2)",
+                    color: i === 0 ? "var(--paper)" : "var(--ink)",
+                    display: "grid",
+                    placeItems: "center",
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    border: i === 0 ? "0" : "1.5px solid var(--hair)",
+                  }}
                 >
                   {i + 1}
                 </span>
@@ -229,7 +291,7 @@ export function Result({
 
         {condition.avoid.length > 0 && (
           <div className="card" style={{ padding: 12, marginTop: 4, boxShadow: "none", background: "transparent", borderStyle: "dashed" }}>
-            <div className="label" style={{ marginBottom: 6, color: "var(--chilli)" }}>Do not</div>
+            <div className="label" style={{ marginBottom: 6, color: "var(--chilli)" }}>Avoid (saves waste)</div>
             <ul style={{ margin: 0, paddingLeft: 16, fontSize: 13.5, lineHeight: 1.5, color: "var(--ink-2)" }}>
               {condition.avoid.map((a) => (
                 <li key={a} style={{ marginBottom: 3 }}>{a}</li>
@@ -239,11 +301,11 @@ export function Result({
         )}
       </div>
 
-      {/* spray plan */}
+      {/* Spray Plan + Dose Calculator */}
       {list.length > 0 && product && math && (
-        <div style={{ marginTop: 22 }}>
+        <div style={{ marginTop: 20 }}>
           <div className="between" style={{ marginBottom: 10 }}>
-            <h2 className="display" style={{ fontSize: 22, margin: 0 }}>Your spray</h2>
+            <h2 className="display" style={{ fontSize: 22, margin: 0 }}>Measured spray</h2>
             <div className="row" style={{ gap: 4, background: "var(--paper-2)", padding: 3, borderRadius: 11, border: "1px solid var(--hair)" }}>
               {(["chemical", "bio"] as const).map((m) => (
                 <button
@@ -276,13 +338,12 @@ export function Result({
             ))}
           </div>
 
-          {/* dose calculator */}
-          <div className="card" style={{ marginTop: 12, padding: 0, overflow: "hidden" }}>
+          <TiltCard3D className="card" maxTilt={3} style={{ marginTop: 12, padding: 0, overflow: "hidden" }}>
             <div style={{ padding: "12px 14px", borderBottom: "1.5px solid var(--hair)", background: "var(--paper-2)" }}>
               <div className="between">
                 <div>
-                  <div className="label">Measured for your field</div>
-                  <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>Not for one acre — for your land.</div>
+                  <div className="label">Measured for your plot</div>
+                  <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>Exact 15 L knapsack tanks &amp; pack cost</div>
                 </div>
                 <Icon name="tank" size={22} />
               </div>
@@ -325,49 +386,49 @@ export function Result({
 
               <div style={{ marginTop: 14 }}>
                 <div className="kv">
-                  <span className="muted">Water needed</span>
+                  <span className="muted">Water volume</span>
                   <span className="num" style={{ fontWeight: 800 }}>{qty(math.litres, "L")}</span>
                 </div>
                 <div className="kv">
-                  <span className="muted">Knapsack tanks (15 L)</span>
+                  <span className="muted">15 L knapsack pumps</span>
                   <span className="num" style={{ fontWeight: 800 }}>{math.tanks} tanks</span>
                 </div>
                 <div className="kv">
-                  <span className="muted">{product.name}</span>
+                  <span className="muted">{product.name} total</span>
                   <span className="num" style={{ fontWeight: 800 }}>{qty(math.quantity, product.unit)}</span>
                 </div>
                 <div className="kv">
-                  <span className="muted">Buy</span>
+                  <span className="muted">Packs to buy</span>
                   <span className="num" style={{ fontWeight: 800 }}>
                     {math.packs} × {qty(product.packSize, product.unit)}
                   </span>
                 </div>
                 <div className="kv" style={{ borderBottom: 0 }}>
-                  <span className="muted">Approx. cost</span>
-                  <span className="num" style={{ fontWeight: 900, fontSize: 19, fontFamily: "var(--display)" }}>{money(math.cost)}</span>
+                  <span className="muted">Estimated cost</span>
+                  <span className="num" style={{ fontWeight: 900, fontSize: 19, fontFamily: "var(--display)", color: "var(--green)" }}>
+                    {money(math.cost)}
+                  </span>
                 </div>
               </div>
 
               <div className="inset" style={{ marginTop: 10, padding: "10px 12px", fontSize: 12.5, lineHeight: 1.5 }}>
-                <b>Per tank:</b> {qty(math.perTank, product.unit)} in 15 L of water.{" "}
+                <b>Mix per 15 L tank:</b> {qty(math.perTank, product.unit)}.{" "}
                 {product.phiDays !== null
-                  ? `Stop spraying ${product.phiDays} days before you pick.`
-                  : "No waiting period — but still wash the crop before eating."}
+                  ? `Stop spraying ${product.phiDays} days before harvest.`
+                  : "Zero waiting period — wash produce before eating."}
               </div>
 
               <p style={{ fontSize: 11, color: "var(--muted)", margin: "10px 0 0", lineHeight: 1.45 }}>
-                Prices are indicative Patna retail (Nov 2026). Always match the printed label dose on the pack you buy —
-                a different brand can have a different concentration.
+                Indicative Patna retail (Dec 2026). Always verify the active concentration printed on the pack.
               </p>
             </div>
-          </div>
+          </TiltCard3D>
         </div>
       )}
 
       {list.length === 0 && (
         <div className="note warn" style={{ marginTop: 18 }}>
-          <b>No spray will fix this.</b> For {condition.name.toLowerCase()}, the effective actions are field hygiene and
-          variety choice — buying a chemical here would waste your money.
+          <b>No chemical spray helps here.</b> For {condition.name.toLowerCase()}, spending money on fungicides or insecticides is wasted — focus on field sanitation and resistant varieties.
         </div>
       )}
 
@@ -375,15 +436,15 @@ export function Result({
         <SprayCard weather={weather} window={window} />
       </div>
 
-      {/* differentials */}
+      {/* Differentials */}
       {result.differentials.length > 0 && (
-        <div style={{ marginTop: 18 }}>
+        <div style={{ marginTop: 16 }}>
           <button
             onClick={() => setShowDiff((s) => !s)}
             className="between"
             style={{ width: "100%", background: "none", border: 0, padding: 0, cursor: "pointer" }}
           >
-            <span className="label">Also considered</span>
+            <span className="label">Runner-up differentials</span>
             <span style={{ fontSize: 12, fontWeight: 800, color: "var(--muted)" }}>{showDiff ? "Hide" : "Show"}</span>
           </button>
           <div className="stack" style={{ marginTop: 10, display: showDiff ? "block" : "none" }}>
@@ -407,30 +468,37 @@ export function Result({
         </div>
       )}
 
-      {condition.escalate && (
-        <div className="card" style={{ marginTop: 16, padding: 14, boxShadow: "none", background: "var(--indigo-soft)", borderColor: "var(--indigo)" }}>
+      {/* KVK 2G Escalation Card */}
+      <div className="card" style={{ marginTop: 16, padding: 14, boxShadow: "none", background: "var(--indigo-soft)", borderColor: "var(--indigo)" }}>
+        <div className="between" style={{ gap: 10, alignItems: "flex-start" }}>
           <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>
             <span style={{ color: "var(--indigo)", marginTop: 1 }}><Icon name="hand" size={18} /></span>
             <div>
-              <div style={{ fontWeight: 800, fontSize: 12.5, color: "var(--indigo)", textTransform: "uppercase", letterSpacing: ".06em" }}>When to ask a human</div>
-              <div style={{ fontSize: 13.5, marginTop: 3, lineHeight: 1.45 }}>{condition.escalate}</div>
+              <div style={{ fontWeight: 800, fontSize: 12, color: "var(--indigo)", textTransform: "uppercase", letterSpacing: ".06em" }}>
+                KVK 2G Escalation
+              </div>
+              <div style={{ fontSize: 13, marginTop: 3, lineHeight: 1.45 }}>
+                {condition.escalate ?? "Share a compact text diagnostic vector with your nearest Krishi Vigyan Kendra — no photo upload needed."}
+              </div>
             </div>
           </div>
         </div>
-      )}
+        <button type="button" onClick={copy2GSummary} className="btn ghost sm wide" style={{ marginTop: 10, borderColor: "var(--indigo)", color: "var(--indigo)" }}>
+          {copied ? "Copied 2G diagnostic text!" : "Copy <200B text summary for KVK / SMS"}
+        </button>
+      </div>
 
       <button
         className="btn wide ink"
-        style={{ marginTop: 18, minHeight: 58 }}
+        style={{ marginTop: 16, minHeight: 58 }}
         onClick={() => onSave({ conditionId: condition.id, confidence: best.confidence, productIndex })}
       >
-        Save this plan
+        Save dated action plan
         <Icon name="check" size={19} />
       </button>
 
       <p style={{ textAlign: "center", fontSize: 11.5, color: "var(--muted)", margin: "12px 0 0", lineHeight: 1.5 }}>
-        This is decision support, not a prescription. For a crop worth more than ₹20,000, a ₹0 call to your KVK is
-        always cheaper than a wrong spray.
+        Agronomic decision support. For high-value plots, confirm active dose with your local KVK officer.
       </p>
     </div>
   );

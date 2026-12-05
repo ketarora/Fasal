@@ -1,14 +1,17 @@
+import { useEffect, useState } from "react";
 import { cropById } from "../data/kb";
 import { addDays, buildPlan, daysSince, money, sprayMath, type AreaUnit } from "../lib/engine";
+import { canSpeak, speakAdvisory, stopSpeaking } from "../lib/voice";
 import type { SprayWindow, Weather } from "../lib/weather";
 import type { State } from "../lib/store";
 import { CropArt } from "../components/CropArt";
 import { SprayCard } from "../components/SprayCard";
+import { TiltCard3D } from "../components/Spatial3D";
 import { Icon, Pill, Ring } from "../components/UI";
 
 const KIND = {
   spray: { label: "Spray", tone: "chilli" as const, icon: "flask" as const },
-  check: { label: "Check", tone: "marigold" as const, icon: "clock" as const },
+  check: { label: "Scout", tone: "marigold" as const, icon: "clock" as const },
   field: { label: "Field", tone: "green" as const, icon: "leaf" as const },
   safe: { label: "Harvest", tone: "indigo" as const, icon: "shield" as const },
 };
@@ -28,6 +31,9 @@ export function Plan({
   onOpen: (id: string) => void;
   toggleDone: (id: string) => void;
 }) {
+  const [speaking, setSpeaking] = useState(false);
+  useEffect(() => () => stopSpeaking(), []);
+
   const field = state.field;
   const check = state.checks[0];
   const checkCrop = check ? cropById(check.cropId) : undefined;
@@ -36,29 +42,28 @@ export function Plan({
   if (!check || !condition || !checkCrop) {
     return (
       <div className="screen">
-        <div style={{ paddingTop: 8 }}>
+        <div style={{ paddingTop: 6 }}>
           <div className="label">Your plan</div>
-          <h1 className="display" style={{ marginTop: 8 }}>Nothing to do yet — <em>that is good news.</em></h1>
-          <p className="muted" style={{ fontSize: 15, marginTop: 10 }}>
-            Once you check a crop, this page becomes a dated calendar: what to spray, when to look again, and the first
-            safe day to harvest.
+          <h1 className="display" style={{ marginTop: 8 }}>Nothing pending — <em>field looks clear.</em></h1>
+          <p className="muted" style={{ fontSize: 14.5, marginTop: 10 }}>
+            Save any diagnosis to unlock a dated spray timeline, day-2 follow-up reminder, and safe harvest date.
           </p>
         </div>
 
-        <div className="card" style={{ marginTop: 18, padding: 18, textAlign: "center", borderStyle: "dashed" }}>
+        <TiltCard3D className="card" maxTilt={4} style={{ marginTop: 16, padding: 18, textAlign: "center", borderStyle: "dashed" }}>
           <div style={{ display: "flex", justifyContent: "center", gap: 8, marginBottom: 12 }}>
             {(["paddy", "wheat", "tomato"] as const).map((a) => (
               <CropArt key={a} art={a} size={36} muted />
             ))}
           </div>
-          <div style={{ fontWeight: 800, fontSize: 15 }}>Your field is quiet</div>
+          <div style={{ fontWeight: 800, fontSize: 15.5 }}>No active treatment schedule</div>
           <p className="muted" style={{ fontSize: 13.5, margin: "6px 0 14px" }}>
-            Walk it once. If something looks off, a 4-tap check takes under a minute.
+            Walk two corners of your plot. If leaves or stems look off, scan a leaf or pick four signs.
           </p>
-          <button className="btn wide" onClick={onCheck}>Check my crop</button>
-        </div>
+          <button className="btn wide" onClick={onCheck}>Scan or check crop</button>
+        </TiltCard3D>
 
-        <div style={{ marginTop: 18 }}>
+        <div style={{ marginTop: 16 }}>
           <SprayCard weather={weather} window={window} />
         </div>
       </div>
@@ -81,55 +86,83 @@ export function Plan({
     : null;
   const phi = product?.phiDays ?? null;
 
+  const toggleRead = () => {
+    if (speaking) {
+      stopSpeaking();
+      setSpeaking(false);
+      return;
+    }
+    const nextItem = items.find((i) => !state.done[i.id]) ?? items[0];
+    const ok = speakAdvisory(
+      `Action plan for ${checkCrop.name}, ${condition.name}. Next step: ${nextItem.title}. ${nextItem.detail}`,
+      () => setSpeaking(false),
+    );
+    if (ok) setSpeaking(true);
+  };
+
   return (
     <div className="screen">
-      <div style={{ paddingTop: 6 }}>
+      <div style={{ paddingTop: 4 }}>
         <div className="between">
-          <div className="label">Your plan</div>
-          <Pill tone="green" icon="check">{doneCount}/{items.length} done</Pill>
+          <div className="label">Active schedule</div>
+          <div className="row" style={{ gap: 8 }}>
+            {canSpeak() && (
+              <button
+                type="button"
+                onClick={toggleRead}
+                className="chip tap"
+                style={{ height: 26, fontSize: 11, padding: "0 10px", background: speaking ? "var(--marigold)" : "var(--card)" }}
+              >
+                {speaking ? "Stop audio" : "Listen"}
+              </button>
+            )}
+            <Pill tone="green" icon="check">{doneCount}/{items.length} done</Pill>
+          </div>
         </div>
-        <h1 className="display" style={{ marginTop: 8, fontSize: 32 }}>
+        <h1 className="display" style={{ marginTop: 8, fontSize: 30 }}>
           {condition.name.split(" ")[0]} <em>plan</em>
         </h1>
-        <p className="muted" style={{ fontSize: 14, marginTop: 6 }}>
+        <p className="muted" style={{ fontSize: 13.5, marginTop: 6 }}>
           {checkCrop.name} · {check.area} {check.unit} · saved {new Date(check.at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
         </p>
       </div>
 
       <div className="rail" style={{ marginTop: 12 }}>
-        <span style={{ width: `${Math.max(4, pct)}%` }} />
+        <span style={{ width: `${Math.max(5, pct)}%` }} />
       </div>
 
-      {/* spray summary */}
+      {/* Stock summary */}
       {product && math && (
-        <div className="card" style={{ marginTop: 14, padding: 14 }}>
+        <TiltCard3D className="card" maxTilt={4} style={{ marginTop: 14, padding: 14 }}>
           <div className="between" style={{ alignItems: "flex-start" }}>
             <div>
-              <div className="label" style={{ marginBottom: 3 }}>Stock to buy</div>
+              <div className="label" style={{ marginBottom: 3 }}>Shop order</div>
               <div style={{ fontWeight: 800, fontSize: 15.5 }}>{product.name}</div>
               <div className="muted" style={{ fontSize: 12.5 }}>{product.active}</div>
             </div>
             <div style={{ textAlign: "right" }}>
-              <div className="num" style={{ fontFamily: "var(--display)", fontWeight: 900, fontSize: 22 }}>{money(math.cost)}</div>
+              <div className="num" style={{ fontFamily: "var(--display)", fontWeight: 900, fontSize: 22, color: "var(--green)" }}>
+                {money(math.cost)}
+              </div>
               <div className="muted" style={{ fontSize: 11.5, fontWeight: 700 }}>{math.packs} pack{math.packs > 1 ? "s" : ""} · {math.tanks} tanks</div>
             </div>
           </div>
           <hr className="dash" style={{ margin: "11px 0" }} />
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
             <span className="chip soft" style={{ height: 28, fontSize: 11.5 }}>{math.litres} L water</span>
-            <span className="chip soft" style={{ height: 28, fontSize: 11.5 }}>{product.dosePerLitre} {product.unit}/litre</span>
-            {phi !== null && <span className="chip soft" style={{ height: 28, fontSize: 11.5 }}>wait {phi} days</span>}
+            <span className="chip soft" style={{ height: 28, fontSize: 11.5 }}>{product.dosePerLitre} {product.unit}/L</span>
+            {phi !== null && <span className="chip soft" style={{ height: 28, fontSize: 11.5 }}>PHI {phi} days</span>}
           </div>
-        </div>
+        </TiltCard3D>
       )}
 
       <div style={{ marginTop: 14 }}>
         <SprayCard weather={weather} window={window} compact />
       </div>
 
-      {/* timeline */}
-      <div style={{ marginTop: 20 }}>
-        <div className="label" style={{ marginBottom: 10 }}>Day by day</div>
+      {/* Timeline */}
+      <div style={{ marginTop: 18 }}>
+        <div className="label" style={{ marginBottom: 10 }}>Dated checklist</div>
         <div>
           {items.map((item, idx) => {
             const k = KIND[item.kind];
@@ -177,10 +210,10 @@ export function Plan({
         </div>
       </div>
 
-      {/* history */}
+      {/* History */}
       {state.checks.length > 1 && (
         <div style={{ marginTop: 8 }}>
-          <div className="label" style={{ marginBottom: 8 }}>Earlier checks</div>
+          <div className="label" style={{ marginBottom: 8 }}>Earlier scans</div>
           <div className="stack" style={{ gap: 8 }}>
             {state.checks.slice(1).map((c) => {
               const cc = cropById(c.cropId);
@@ -203,7 +236,7 @@ export function Plan({
 
       <div className="row" style={{ justifyContent: "center", marginTop: 12 }}>
         <button className="btn ghost sm" onClick={onCheck}>
-          <Icon name="camera" size={16} /> Check again
+          <Icon name="camera" size={16} /> Scan again
         </button>
       </div>
 
@@ -212,9 +245,9 @@ export function Plan({
           <div className="row" style={{ gap: 12 }}>
             <Ring value={1 - Math.min(1, phi / 30)} size={52} />
             <div>
-              <div style={{ fontWeight: 800, fontSize: 13.5, color: "var(--green-deep)" }}>Harvest safety</div>
+              <div style={{ fontWeight: 800, fontSize: 13.5, color: "var(--green-deep)" }}>Pre-harvest safety lock</div>
               <div style={{ fontSize: 12.5, color: "var(--green-deep)", opacity: 0.85, lineHeight: 1.4, marginTop: 2 }}>
-                Safe to pick from <b>{addDays(phi)}</b>. Grain picked before that can carry residue a buyer or lab will catch.
+                Safe to harvest from <b>{addDays(phi)}</b> so grain and produce remain residue-free for buyers.
               </div>
             </div>
           </div>
