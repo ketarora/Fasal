@@ -1,3 +1,5 @@
+node_modules/
+.cloud-attachments/
 dist-ssr/
 *.local
 .env
