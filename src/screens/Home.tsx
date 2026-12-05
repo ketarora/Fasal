@@ -77,6 +77,7 @@ export function Home({
   window,
   onCheck,
   onSetup,
+  onQuickDemo,
   onPlan,
   onOpenCheck,
 }: {
@@ -85,6 +86,7 @@ export function Home({
   window: SprayWindow | null;
   onCheck: () => void;
   onSetup: () => void;
+  onQuickDemo: () => void;
   onPlan: () => void;
   onOpenCheck: (id: string) => void;
 }) {
@@ -243,7 +245,7 @@ export function Home({
           )}
         </div>
       ) : (
-        <TiltCard3D className="photo-hero rise" maxTilt={5} style={{ marginTop: 14 }} asButton onClick={onSetup}>
+        <TiltCard3D className="photo-hero rise" maxTilt={5} style={{ marginTop: 14 }}>
           <img src="/images/crop-paddy-wheat.jpg" alt="Paddy and wheat crops in Bihar" className="hero-bg" />
           <div className="photo-scrim" />
           <div style={{ position: "relative", zIndex: 2, padding: 16, textAlign: "left" }}>
@@ -276,6 +278,44 @@ export function Home({
             </div>
             <div style={{ fontSize: 12.5, opacity: 0.85, marginTop: 3 }}>
               Unlocks your live 3D plot twin, stage advisories, and exact 15 L tank doses.
+            </div>
+            <div className="row" style={{ gap: 8, marginTop: 12 }}>
+              <button
+                type="button"
+                onClick={onSetup}
+                className="tap"
+                style={{
+                  flex: 1,
+                  height: 36,
+                  borderRadius: 10,
+                  border: "1px solid rgba(255,255,255,0.3)",
+                  background: "rgba(13,36,25,0.78)",
+                  color: "#FDF7E7",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Set up my field
+              </button>
+              <button
+                type="button"
+                onClick={onQuickDemo}
+                className="tap"
+                style={{
+                  flex: 1,
+                  height: 36,
+                  borderRadius: 10,
+                  border: "1px solid rgba(242,183,41,0.7)",
+                  background: "var(--marigold)",
+                  color: "var(--ink)",
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                }}
+              >
+                Load 2-Bigha Demo
+              </button>
             </div>
           </div>
         </TiltCard3D>

@@ -99,11 +99,11 @@ export function App() {
           </div>
         </div>
 
-        <h2 className="display" style={{ fontSize: 48, lineHeight: 0.96, maxWidth: "13ch", color: "#FAF4E6" }}>
+        <h2 className="display" style={{ fontSize: "clamp(36px, 3.6vw, 48px)", lineHeight: 0.96, maxWidth: "13ch", color: "#FAF4E6" }}>
           Field intelligence built for <em>zero signal</em>.
         </h2>
 
-        <p style={{ fontSize: 15.5, color: "rgba(246, 240, 223, 0.8)", lineHeight: 1.55, maxWidth: "46ch", margin: 0 }}>
+        <p style={{ fontSize: 15, color: "rgba(246, 240, 223, 0.82)", lineHeight: 1.55, maxWidth: "46ch", margin: 0 }}>
           Snap a leaf or tap four field signs. Get a weighted diagnosis, exact chemical or bio doses scaled to{" "}
           <strong style={{ color: "var(--marigold)" }}>bigha</strong> and 15 L knapsack tanks, and today&rsquo;s safest
           wind-free spray window.
@@ -111,7 +111,7 @@ export function App() {
 
         {/* 3D Interactive Photo Showcase + Live 3D Plot Twin */}
         <div style={{ display: "grid", gridTemplateColumns: "1.1fr 1fr", gap: 14, alignItems: "stretch" }}>
-          <TiltCard3D className="glass-dark" style={{ overflow: "hidden", padding: 0, minHeight: 204 }}>
+          <TiltCard3D className="glass-dark" style={{ overflow: "hidden", padding: 0, minHeight: 184 }}>
             <img
               src="/images/hero-bihar-field.jpg"
               alt="Golden hour paddy and mustard terraces in Bihar"
@@ -209,6 +209,21 @@ export function App() {
             window={win}
             onCheck={startCheck}
             onSetup={() => setView({ k: "setup" })}
+            onQuickDemo={() => {
+              const d = new Date();
+              d.setDate(d.getDate() - 42);
+              update({
+                name: "Ramesh",
+                district: "Patna",
+                field: {
+                  cropId: "paddy",
+                  area: 2,
+                  unit: "bigha",
+                  sowing: d.toISOString().slice(0, 10),
+                  district: "Patna",
+                },
+              });
+            }}
             onPlan={() => setView({ k: "plan" })}
             onOpenCheck={(id) => {
               const c = state.checks.find((x) => x.id === id);

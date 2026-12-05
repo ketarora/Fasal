@@ -56,12 +56,18 @@ export function Scan({
 
   const visionMatchedIds = useMemo(() => {
     if (!crop || !vision) return new Set<string>();
-    const ids = new Set<string>();
-    for (const s of crop.symptoms) {
-      const text = `${s.label} ${s.detail}`.toLowerCase();
-      if (vision.suggestedKeywords.some((k) => text.includes(k))) ids.add(s.id);
-    }
-    return ids;
+    const scored = crop.symptoms
+      .filter((s) => s.part === "leaf")
+      .map((s) => {
+        const text = `${s.label} ${s.detail}`.toLowerCase();
+        const hits = vision.suggestedKeywords.reduce((acc, k) => acc + (text.includes(k) ? 1 : 0), 0);
+        return { id: s.id, hits };
+      })
+      .filter((x) => x.hits > 0)
+      .sort((a, b) => b.hits - a.hits);
+
+    const topScore = scored[0]?.hits ?? 0;
+    return new Set(scored.filter((x) => x.hits >= Math.max(1, topScore - 1)).slice(0, 2).map((x) => x.id));
   }, [crop, vision]);
 
   const live = useMemo(() => (crop && picked.length >= 2 ? diagnose(crop, picked) : null), [crop, picked]);
@@ -248,7 +254,7 @@ export function Scan({
                         cursor: "pointer",
                       }}
                     >
-                      Try Blast Sample
+                      {crop.id === "paddy" ? "Try Blast Sample" : "Try Sample Leaf"}
                     </button>
                   </div>
                 </div>

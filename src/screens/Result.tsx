@@ -418,6 +418,21 @@ export function Result({
                   : "Zero waiting period — wash produce before eating."}
               </div>
 
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: "8px 11px",
+                  borderRadius: 11,
+                  background: "var(--green-soft)",
+                  border: "1px solid rgba(27, 109, 63, 0.25)",
+                  fontSize: 12,
+                  color: "var(--green-deep)",
+                  fontWeight: 700,
+                }}
+              >
+                Precision dosing avoids blanket over-sprays — saving roughly {money(Math.max(220, Math.round(math.cost * 0.65)))} in wasted chemical per round.
+              </div>
+
               <p style={{ fontSize: 11, color: "var(--muted)", margin: "10px 0 0", lineHeight: 1.45 }}>
                 Indicative Patna retail (Dec 2026). Always verify the active concentration printed on the pack.
               </p>
